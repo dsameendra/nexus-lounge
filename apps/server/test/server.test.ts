@@ -165,6 +165,65 @@ test("permission matrix", async () => {
   [host, alice, guest].forEach((client) => client.socket.close());
 });
 
+test("guests add and share only while the owner allows it, and TVs never do", async () => {
+  const { id } = await createRoom("host");
+  const host = await join(id, "host");
+  const guest = await join(id, "guest-share", true, host);
+  const grant = async () => {
+    const { body } = await ticketFor(id, "guest-share", true);
+    const claims = JSON.parse(Buffer.from((body as unknown as { token: string }).token.split(".")[1]!, "base64url").toString()) as { video: { canPublishSources: string[] } };
+    return claims.video.canPublishSources;
+  };
+  const refused = async (message: object) => {
+    const before = guest.errors.length;
+    guest.send(message);
+    await guest.until(() => guest.errors.length > before);
+  };
+
+  assert.equal(host.state!.room.settings.guestSharing, false, "off by default");
+  assert.deepEqual(await grant(), ["microphone"]);
+  await refused({ type: "stream.add", source: yt });
+  await refused({ type: "settings.update", guestSharing: true });
+
+  host.send({ type: "settings.update", guestSharing: true });
+  await guest.until(() => guest.state!.room.settings.guestSharing);
+  assert.deepEqual(await grant(), ["microphone", "screen_share", "screen_share_audio"]);
+  host.send({ type: "settings.update", reactions: false });
+  await guest.until(() => !guest.state!.room.settings.reactions);
+  assert.equal(guest.state!.room.settings.guestSharing, true, "other settings changes keep it");
+
+  guest.send({ type: "stream.add", source: yt });
+  await host.until(() => host.state!.streams.length === 1);
+  guest.send({ type: "stream.control", streamId: ytId, action: "play", position: 3 });
+  await host.until(() => host.state!.streams[0]!.playback.playing);
+  guest.send({ type: "queue.addStream", streamId: ytId });
+  await host.until(() => host.state!.queue.length === 1);
+  await refused({ type: "stream.feature", streamId: ytId });
+  await refused({ type: "stream.add", source: { type: "link", id: "a".repeat(32), isLive: false }, file: { name: "x.mp4", size: 1, duration: 1 } });
+
+  host.send({ type: "settings.update", sharing: "controllers" });
+  await guest.until(() => guest.state!.room.settings.sharing === "controllers");
+  assert.deepEqual(await grant(), ["microphone"], "controllers-only sharing still excludes guests");
+  await refused({ type: "stream.add", source: { type: "local", id: "b".repeat(32), isLive: false }, file: { name: "x.mp4", size: 1, duration: 1 } });
+
+  const session = await fetch(`${base}/rooms/${id}/tv/session`, { method: "POST", headers: bearer("host"), body: "{}" });
+  const tv = new Client();
+  await tv.open();
+  tv.send({ type: "join", roomId: id, ticket: ((await session.json()) as { wsTicket: string }).wsTicket });
+  await tv.until(() => tv.state !== null);
+  tv.send({ type: "stream.add", source: { type: "youtube", id: "aaaaaaaaaaa", isLive: false } });
+  await tv.until(() => tv.errors.length > 0);
+
+  host.send({ type: "settings.update", guestSharing: false });
+  await guest.until(() => !guest.state!.room.settings.guestSharing);
+  const queued = guest.state!.queue[0]!.id;
+  await refused({ type: "queue.remove", queueId: queued });
+  await refused({ type: "stream.remove", streamId: ytId });
+  await refused({ type: "stream.control", streamId: ytId, action: "pause", position: 3 });
+  assert.equal(host.state!.streams.length, 1);
+  [host, guest, tv].forEach((client) => client.socket.close());
+});
+
 test("guests cannot create rooms", async () => {
   const response = await fetch(`${base}/rooms`, { method: "POST", headers: bearer("guest-9", true), body: "{}" });
   assert.equal(response.status, 403);
@@ -413,7 +472,7 @@ test("room settings: owner only, guest policy and lock", async () => {
   const host = await join(id, "host");
   const alice = await join(id, "alice");
   assert.equal(host.state!.room.name, "");
-  assert.deepEqual(host.state!.room.settings, { guests: "ask", sharing: "everyone", locked: false, autoplayNext: true, reactions: true });
+  assert.deepEqual(host.state!.room.settings, { guests: "ask", sharing: "everyone", guestSharing: false, locked: false, autoplayNext: true, reactions: true });
 
   alice.send({ type: "settings.update", locked: true });
   await alice.until(() => alice.errors.length > 0);

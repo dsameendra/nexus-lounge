@@ -110,9 +110,9 @@ function FilePanel({ onClose }: { onClose: () => void }) {
 }
 
 export function AddStreamSheet({ onClose }: { onClose: () => void }) {
-  const { send, isController, select, self, state } = useRoom();
+  const { send, isController, select, self, state, canAdd } = useRoom();
   const [tab, setTab] = useState<"link" | "file" | "stremio">("link");
-  const canFile = !self.guest && (state.room.settings.sharing === "everyone" || isController);
+  const canFile = canAdd && (state.room.settings.sharing === "everyone" || isController);
   const canStremio = !self.guest && isController;
   const tabs = canFile || canStremio;
   const [value, setValue] = useState("");

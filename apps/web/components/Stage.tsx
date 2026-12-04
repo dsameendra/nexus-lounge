@@ -21,7 +21,7 @@ import { WatchArea } from "./WatchArea";
 const SAFE = "[--safe-l:env(safe-area-inset-left)] [--safe-r:env(safe-area-inset-right)]";
 
 export function Stage({ onAdd }: { onAdd: () => void }) {
-  const { state, self, select, send, isController, canAdd, clock, canControlStream } = useRoom();
+  const { state, select, send, isController, canAdd, clock, canControlStream } = useRoom();
   const output = useTvOutput();
   useTvOutputSync();
   const tvOnly = output.mode === "tv";
@@ -51,7 +51,7 @@ export function Stage({ onAdd }: { onAdd: () => void }) {
   const twitchActive = Boolean(stream && isEmbedOnlySource(stream.source)) && !showingScreen;
   const reactionsOn = state.room.settings.reactions;
   const featuredStream = state.streams.find((item) => item.id === featuredId);
-  const roomIsElsewhere = !self.guest && !isFollowing && featuredId !== null;
+  const roomIsElsewhere = canAdd && !isFollowing && featuredId !== null;
   const featuredShare = featuredId && isScreenId(featuredId) ? shares.find((item) => item.participant.identity === screenIdentity(featuredId)) : undefined;
   const roomLabel = featuredShare ? `${shareName(featuredShare)}'s screen` : (featuredStream?.title ?? "something else");
   const heading = stream?.title ?? (share ? `${shareName(share)}'s screen` : null);
@@ -133,9 +133,9 @@ export function Stage({ onAdd }: { onAdd: () => void }) {
               <FilmIcon />
             </span>
             <div>
-              <p className="font-semibold">{self.guest ? "Waiting for the host" : "Nothing playing yet"}</p>
+              <p className="font-semibold">{!canAdd ? "Waiting for the host" : "Nothing playing yet"}</p>
               <p className="mt-1 text-sm text-label-2">
-                {self.guest ? "The host will pick something to watch." : "Add a YouTube, Twitch or Kick link, or share your screen."}
+                {!canAdd ? "The host will pick something to watch." : "Add a YouTube, Twitch or Kick link, or share your screen."}
               </p>
             </div>
             {canAdd && (

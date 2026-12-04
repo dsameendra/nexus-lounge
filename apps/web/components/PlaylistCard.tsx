@@ -17,7 +17,7 @@ export function PlaylistCard({ playlist }: { playlist: PlaylistSummary }) {
     if (open && !items) openPlaylist(playlist.id);
   }, [open, items, openPlaylist, playlist.id]);
 
-  const canRemove = isController || playlist.addedBy.id === self.id;
+  const canRemove = isController || (canAdd && playlist.addedBy.id === self.id);
   const count = picked.size;
   const label = count > 0 ? `${count} selected` : `all ${playlist.count}`;
 

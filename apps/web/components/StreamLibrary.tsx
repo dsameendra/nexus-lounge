@@ -44,7 +44,7 @@ export function StreamLibrary({ onAdd }: { onAdd: () => void }) {
         )}
       </div>
 
-      {self.guest && (
+      {self.guest && !canAdd && (
         <p className="mb-3 rounded-xl bg-panel px-4 py-3 text-sm text-label-2">
           You're watching along as a guest. Sign in with Discord to pick your own stream and add links.
         </p>
@@ -92,7 +92,7 @@ export function StreamLibrary({ onAdd }: { onAdd: () => void }) {
             <li key={id}>
               <Card
                 active={effectiveId === id}
-                clickable={!self.guest}
+                clickable={canAdd}
                 onClick={() => select(id)}
                 art={
                   <div className="flex size-full items-center justify-center bg-gradient-to-br from-accent/40 to-panel-2 text-3xl text-white/80">
@@ -122,7 +122,7 @@ export function StreamLibrary({ onAdd }: { onAdd: () => void }) {
               onAir={featuredId === stream.id}
               upNext={stream.id === upNextId}
               viewers={watchers(stream.id)}
-              clickable={!self.guest}
+              clickable={canAdd}
               onSelect={() => select(stream.id)}
               menu={[
                 ...(isController

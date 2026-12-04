@@ -145,6 +145,29 @@ check(await until(async () => await other.getByRole("button", { name: /Only cont
 check(await visible(other.getByText("Only controllers can share their screen in this room.")), "they are told why");
 check(await owner.getByRole("button", { name: /Stop sharing|Share your screen/ }).first().isEnabled(), "the owner can still share");
 
+console.log("Guests can share, when the owner allows it");
+check((await guest.getByRole("button", { name: /Share/ }).count()) === 0, "guests still have no Share button before the owner allows it");
+await owner.getByRole("button", { name: "Room settings" }).click();
+await owner.getByRole("dialog").getByRole("tab", { name: "Everyone" }).click();
+const allowGuests = owner.getByRole("dialog").getByRole("switch", { name: /Guests can share/ });
+check((await allowGuests.getAttribute("aria-checked")) === "false", "Guests can share is off by default");
+await allowGuests.click();
+await owner.keyboard.press("Escape");
+const guestShare = guest.getByRole("button", { name: "Share your screen" });
+check(await visible(guestShare), "the guest gets a Share button");
+await guestShare.click();
+const guestCard = owner.locator("section[aria-label='Streams'] li", { hasText: "Viewer Guest's screen" });
+check(await visible(guestCard, 25000), "the guest's screen reaches the room");
+await guest.getByRole("button", { name: /(?:Add a stream|Add)$/ }).first().click();
+await guest.fill("input[placeholder='Paste a YouTube, Twitch or Kick link']", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+await guest.getByRole("button", { name: "Add to library" }).click();
+check(await until(async () => (await owner.getByText("Added by Viewer Guest").count()) === 1), "the guest can add a link");
+await owner.getByRole("button", { name: "Room settings" }).click();
+await owner.getByRole("dialog").getByRole("switch", { name: /Guests can share/ }).click();
+await owner.keyboard.press("Escape");
+check(await gone(guestCard, 20000), "turning it off ends the guest's screen share");
+check(await until(async () => (await guest.getByRole("button", { name: /Share|^Add/ }).count()) === 0), "and removes the guest's Share and Add buttons");
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);

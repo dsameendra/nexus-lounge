@@ -270,14 +270,20 @@ function isController(room: StoredRoom, userId: string) {
   return room.info.hostId === userId || room.info.controllerIds.includes(userId);
 }
 
+// Adding and sharing: signed-in people always, guests when the owner allows it, TVs never.
+function canContribute(room: StoredRoom, user: { sub: string; guest: boolean; tv?: boolean }) {
+  if (user.tv || room.connections.get(user.sub)?.member.tvOf) return false;
+  return !user.guest || room.info.settings.guestSharing;
+}
+
 function canControl(room: StoredRoom, user: SessionPayload, stream: Stream) {
-  return !user.guest && (isController(room, user.sub) || stream.addedBy.id === user.sub);
+  return canContribute(room, user) && (isController(room, user.sub) || stream.addedBy.id === user.sub);
 }
 
 export function addStream(roomId: string, user: SessionPayload, source: MediaSource, file?: LocalFile, trackers?: string[]): Result {
   const room = rooms.get(roomId);
   if (!room) return fail("Room not found");
-  if (user.guest) return fail("Sign in with Discord to add streams");
+  if (!canContribute(room, user)) return fail("Sign in with Discord to add streams");
   const device = isDeviceSource(source);
   if (device !== Boolean(file)) return fail(device ? "Missing file details" : "Unexpected file details");
   if (source.type === "local" && !canShareScreen(roomId, user)) return fail("Only the host and controllers can add local files in this room");
@@ -452,7 +458,7 @@ export function micBlocked(roomId: string, userId: string) {
 }
 
 export function isGuest(roomId: string, userId: string) {
-  return rooms.get(roomId)?.connections.get(userId)?.member.guest ?? false;
+  return rooms.get(roomId)?.connections.get(userId)?.member.guest ?? userId.startsWith("guest-");
 }
 
 export function setModeration(
@@ -740,14 +746,15 @@ export function setVoiceState(roomId: string, userId: string, deafened: boolean)
 
 export function canShareScreen(roomId: string, user: { sub: string; guest: boolean }) {
   const room = rooms.get(roomId);
-  if (!room || user.guest) return false;
+  if (!room || !canContribute(room, user)) return false;
   return room.info.settings.sharing === "everyone" || isController(room, user.sub);
 }
 
 export function publishInputs(roomId: string, user: { sub: string; guest: boolean }) {
   const canShare = canShareScreen(roomId, user);
   const owns = rooms.get(roomId)?.streams.some((stream) => isDeviceSource(stream.source) && stream.addedBy.id === user.sub) ?? false;
-  return { guest: user.guest, micBlocked: micBlocked(roomId, user.sub), canShare, canFeed: canShare && owns };
+  const tv = Boolean(rooms.get(roomId)?.connections.get(user.sub)?.member.tvOf);
+  return { micBlocked: tv || micBlocked(roomId, user.sub), canShare, canFeed: canShare && owns };
 }
 
 export function connectedUsers(roomId: string) {
@@ -794,10 +801,6 @@ function startQueued(room: StoredRoom, item: QueueItem) {
   }
 }
 
-function canQueue(user: SessionPayload) {
-  return !user.guest;
-}
-
 function pushQueue(room: StoredRoom, entries: QueueItem[], position: "end" | "next") {
   if (room.queue.length + entries.length > LIMITS.queue) return false;
   if (position === "next") room.queue.unshift(...entries);
@@ -808,7 +811,7 @@ function pushQueue(room: StoredRoom, entries: QueueItem[], position: "end" | "ne
 export async function addPlaylist(roomId: string, user: SessionPayload, listId: string): Promise<Result> {
   const room = rooms.get(roomId);
   if (!room) return fail("Room not found");
-  if (!canQueue(user)) return fail("Sign in with Discord to add playlists");
+  if (!canContribute(room, user)) return fail("Sign in with Discord to add playlists");
   if (room.playlists.some((playlist) => playlist.summary.id === listId)) return ok;
   if (room.playlists.length >= LIMITS.playlists) return fail("This room has too many playlists. Remove one first.");
   const loaded = await fetchPlaylist(listId);
@@ -826,7 +829,7 @@ export function removePlaylist(roomId: string, user: SessionPayload, listId: str
   const room = rooms.get(roomId);
   const playlist = room?.playlists.find((candidate) => candidate.summary.id === listId);
   if (!room || !playlist) return fail("Playlist not found");
-  if (!isController(room, user.sub) && playlist.summary.addedBy.id !== user.sub) return fail("Only the host, controllers or the person who added it can remove this");
+  if (!isController(room, user.sub) && !(canContribute(room, user) && playlist.summary.addedBy.id === user.sub)) return fail("Only the host, controllers or the person who added it can remove this");
   room.playlists = room.playlists.filter((candidate) => candidate !== playlist);
   broadcast(roomId);
   return ok;
@@ -839,7 +842,7 @@ export function playlistItems(roomId: string, listId: string): PlaylistItem[] | 
 export function queuePlaylist(roomId: string, user: SessionPayload, listId: string, videoIds: string[] | undefined, position: "end" | "next"): Result {
   const room = rooms.get(roomId);
   if (!room) return fail("Room not found");
-  if (!canQueue(user)) return fail("Sign in with Discord to add to the queue");
+  if (!canContribute(room, user)) return fail("Sign in with Discord to add to the queue");
   const playlist = room.playlists.find((candidate) => candidate.summary.id === listId);
   if (!playlist) return fail("Playlist not found");
   const wanted = videoIds ? new Set(videoIds) : null;
@@ -859,7 +862,7 @@ export function queuePlaylist(roomId: string, user: SessionPayload, listId: stri
 export function queueStream(roomId: string, user: SessionPayload, streamId: string, position: "end" | "next"): Result {
   const room = rooms.get(roomId);
   if (!room) return fail("Room not found");
-  if (!canQueue(user)) return fail("Sign in with Discord to add to the queue");
+  if (!canContribute(room, user)) return fail("Sign in with Discord to add to the queue");
   const stream = room.streams.find((candidate) => candidate.id === streamId);
   if (!stream) return fail("Stream not found");
   if (isDeviceSource(stream.source)) return fail(stream.source.type === "local" ? "Local files can't be queued" : "Streams from a device can't be queued");
@@ -874,7 +877,7 @@ export function removeQueued(roomId: string, user: SessionPayload, queueId: stri
   const room = rooms.get(roomId);
   const item = room?.queue.find((candidate) => candidate.id === queueId);
   if (!room || !item) return fail("That item is no longer in the queue");
-  if (!isController(room, user.sub) && item.addedBy.id !== user.sub) return fail("Only the host, controllers or the person who queued it can remove this");
+  if (!isController(room, user.sub) && !(canContribute(room, user) && item.addedBy.id === user.sub)) return fail("Only the host, controllers or the person who queued it can remove this");
   room.queue = room.queue.filter((candidate) => candidate !== item);
   broadcast(roomId);
   return ok;

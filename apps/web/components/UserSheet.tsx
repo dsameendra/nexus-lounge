@@ -46,7 +46,7 @@ function ActionRow({ label, tone = "accent", onClick }: { label: string; tone?: 
 }
 
 export function UserSheet({ participant, onClose }: { participant: Participant; onClose: () => void }) {
-  const { state, send, isHost, isController, self, memberById, select } = useRoom();
+  const { state, send, isHost, isController, self, memberById, select, canAdd } = useRoom();
   const { localParticipant } = useLocalParticipant();
   const speaking = useSpeaking(participant);
   const { micOn, sharing } = useParticipantMedia(participant);
@@ -116,7 +116,7 @@ export function UserSheet({ participant, onClose }: { participant: Participant; 
         <InfoRow label="Connection">
           <span className={connection.tone}>{connection.label}</span>
         </InfoRow>
-        {watchingId && !isMe && !self.guest && (
+        {watchingId && !isMe && canAdd && (
           <button
             onClick={() => {
               select(watchingId);
@@ -132,7 +132,7 @@ export function UserSheet({ participant, onClose }: { participant: Participant; 
 
       {sharing && (
         <Group title="Screen share">
-          {!isMe && !self.guest && (
+          {!isMe && canAdd && (
             <ActionRow
               label="Watch their screen"
               onClick={() => {

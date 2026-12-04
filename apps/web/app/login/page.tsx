@@ -57,7 +57,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               Continue as guest
             </button>
           </form>
-          <p className="mt-4 text-center text-xs text-label-2">Guests can watch what the room is watching, talk and chat.</p>
+          <p className="mt-4 text-center text-xs text-label-2">Guests can watch, talk and chat. A room owner can also let guests share.</p>
         </div>
         <p className="mt-5 text-center text-xs text-label-3">By continuing you agree to the Terms of Service and Privacy Policy.</p>
         <LegalLinks className="mt-2" />

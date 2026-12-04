@@ -21,13 +21,15 @@ export const roomIdSchema = z.string().regex(/^[a-z0-9]{8}$/);
 export const roomSettingsSchema = z.object({
   guests: z.enum(["ask", "open", "closed"]),
   sharing: z.enum(["everyone", "controllers"]),
+  // Lets guests add content and share like signed-in people. TVs never can.
+  guestSharing: z.boolean(),
   locked: z.boolean(),
   autoplayNext: z.boolean(),
   reactions: z.boolean(),
 });
 export type RoomSettings = z.infer<typeof roomSettingsSchema>;
 
-export const defaultRoomSettings: RoomSettings = { guests: "ask", sharing: "everyone", locked: false, autoplayNext: true, reactions: true };
+export const defaultRoomSettings: RoomSettings = { guests: "ask", sharing: "everyone", guestSharing: false, locked: false, autoplayNext: true, reactions: true };
 
 export const REACTION_EMOJIS = ["🔥", "😂", "😮", "👏", "❤️", "🎉", "😢", "🤯"] as const;
 export const reactionEmojiSchema = z.enum(REACTION_EMOJIS);
@@ -56,7 +58,8 @@ export const MAX_SCHEDULED_ROOMS_PER_HOST = 5;
 export const roomInfoSchema = z.object({
   id: roomIdSchema,
   name: z.string(),
-  settings: roomSettingsSchema,
+  // Defaulted so a newer web app still reads rooms from a server that is not redeployed yet.
+  settings: roomSettingsSchema.extend({ guestSharing: z.boolean().default(false) }),
   hostId: z.string(),
   controllerIds: z.array(z.string()),
   createdAt: z.number(),

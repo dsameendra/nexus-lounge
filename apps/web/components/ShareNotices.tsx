@@ -15,7 +15,7 @@ const SETTLE_MS = 3000;
 const VISIBLE_MS = 9000;
 
 export function ShareNotices() {
-  const { select, send, self, isController } = useRoom();
+  const { select, send, canAdd, isController } = useRoom();
   const shares = useScreenShares();
   const [notices, setNotices] = useState<Notice[]>([]);
   const known = useRef(new Set<string>());
@@ -64,7 +64,7 @@ export function ShareNotices() {
           <p className="min-w-0 flex-1 text-sm">
             <span className="font-semibold">{notice.name}</span> started sharing their screen
           </p>
-          {!self.guest && (
+          {canAdd && (
             <button
               onClick={() => {
                 select(notice.id);

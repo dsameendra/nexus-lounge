@@ -7,18 +7,17 @@ import { config } from "./config.ts";
 const rooms = new RoomServiceClient(config.LIVEKIT_URL.replace(/^ws/, "http"), config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET);
 
 export interface PublishInputs {
-  guest: boolean;
   micBlocked: boolean;
   canShare: boolean;
   canFeed: boolean;
 }
 
 // Local-file feeds travel as UNKNOWN-source tracks so they never count as a mic or a screen share.
-export function grantFor({ guest, micBlocked, canShare, canFeed }: PublishInputs) {
+export function grantFor({ micBlocked, canShare, canFeed }: PublishInputs) {
   const sources: TrackSource[] = [];
   if (!micBlocked) sources.push(TrackSource.MICROPHONE);
-  if (canShare && !guest) sources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
-  if (canFeed && !guest) sources.push(TrackSource.UNKNOWN);
+  if (canShare) sources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO);
+  if (canFeed) sources.push(TrackSource.UNKNOWN);
   return sources.length > 0 ? { canPublish: true, canPublishSources: sources } : { canPublish: false, canPublishSources: [] as TrackSource[] };
 }
 

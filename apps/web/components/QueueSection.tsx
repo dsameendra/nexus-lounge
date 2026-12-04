@@ -8,7 +8,7 @@ import { useRoom } from "./RoomProvider";
 import { Thumbnail } from "./Thumbnail";
 
 export function QueueSection() {
-  const { state, send, isController, self } = useRoom();
+  const { state, send, isController, self, canAdd } = useRoom();
   const { queue } = state;
   if (queue.length === 0) return null;
 
@@ -29,7 +29,7 @@ export function QueueSection() {
       </div>
       <ol className="space-y-1.5">
         {queue.map((item, index) => (
-          <QueueRow key={item.id} item={item} index={index} last={index === queue.length - 1} canManage={isController} mine={item.addedBy.id === self.id} />
+          <QueueRow key={item.id} item={item} index={index} last={index === queue.length - 1} canManage={isController} mine={canAdd && item.addedBy.id === self.id} />
         ))}
       </ol>
       {!state.room.settings.autoplayNext && <p className="mt-2 text-xs text-label-2">Auto-play next is off in room settings, so the queue waits for a controller.</p>}
