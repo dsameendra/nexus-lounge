@@ -24,7 +24,7 @@ function tvSelf(ticket: string) {
     const payload = JSON.parse(atob((ticket.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string };
     if (payload.sub) id = payload.sub;
   } catch {}
-  return { id, name: "TV", image: null, guest: true };
+  return { id, name: "TV", image: null, guest: true, tv: true };
 }
 
 export function TvClient({ roomId, signedIn }: { roomId: string; signedIn: boolean }) {

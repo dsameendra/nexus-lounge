@@ -14,13 +14,13 @@ export function shareName(share: TrackReference) {
 }
 
 export function useEffectiveSource() {
-  const { state, selectedId, self } = useRoom();
+  const { state, selectedId } = useRoom();
   const shares = useScreenShares();
   const shareIds = shares.map((share) => screenId(share.participant.identity));
 
   const stillExists = (id: string | null) => (id !== null && isScreenId(id) && !shareIds.includes(id) ? null : id);
   const featuredId = stillExists(state.featuredId);
-  const preferred = self.guest ? null : stillExists(selectedId);
+  const preferred = stillExists(selectedId);
   const candidate = preferred ?? featuredId ?? shareIds[0] ?? null;
 
   let stream: Stream | null = null;

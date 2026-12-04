@@ -56,7 +56,7 @@ function handle(roomId: string, user: SessionPayload, message: RoomMessage) {
     case "settings.update": {
       const { type: _type, ...patch } = message;
       const result = rooms.updateSettings(roomId, user, patch);
-      if (result.ok && patch.sharing !== undefined) guard("syncAllPermissions", () => syncAllPermissions(roomId), { roomId });
+      if (result.ok && (patch.sharing !== undefined || patch.guestSharing !== undefined)) guard("syncAllPermissions", () => syncAllPermissions(roomId), { roomId });
       return result;
     }
     case "stream.move":

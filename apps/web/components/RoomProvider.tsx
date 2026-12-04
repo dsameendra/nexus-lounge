@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { isScreenId, type Member, type RoomState, type Stream } from "@nexus/shared";
 import { useRoomConnection, type RoomConnection } from "@/lib/use-room-connection";
 
@@ -9,6 +9,7 @@ export interface Self {
   name: string;
   image: string | null;
   guest: boolean;
+  tv?: boolean;
 }
 
 interface RoomContextValue extends RoomConnection {
@@ -44,26 +45,26 @@ export function RoomProvider({
   const [selection, setSelection] = useState<string | null>(null);
   const { state } = connection;
 
-  const select = useCallback((id: string | null) => setSelection(self.guest ? null : id), [self.guest]);
-
   const value = useMemo<RoomContextValue | null>(() => {
     if (!state) return null;
     const isHost = state.room.hostId === self.id;
     const isController = isHost || state.room.controllerIds.includes(self.id);
-    const selectedId = selection && (isScreenId(selection) || state.streams.some((s) => s.id === selection)) ? selection : null;
+    // Same rule as the server: signed-in people, and guests the owner lets share. They can also pick what they watch.
+    const canAdd = !self.tv && (!self.guest || state.room.settings.guestSharing);
+    const selectedId = canAdd && selection && (isScreenId(selection) || state.streams.some((s) => s.id === selection)) ? selection : null;
     return {
       ...connection,
       state,
       self,
       isHost,
       isController,
-      canAdd: !self.guest,
+      canAdd,
       selectedId,
-      select,
-      canControlStream: (stream) => !self.guest && (isController || stream.addedBy.id === self.id),
+      select: setSelection,
+      canControlStream: (stream) => canAdd && (isController || stream.addedBy.id === self.id),
       memberById: (id) => state.members.find((member) => member.id === id),
     };
-  }, [connection, state, self, selection, select]);
+  }, [connection, state, self, selection]);
 
   if (!value || connection.status === "kicked") return <>{fallback(connection.status)}</>;
   return <RoomContext.Provider value={value}>{children}</RoomContext.Provider>;

@@ -42,7 +42,7 @@ I built it so my friends and I could watch League of Legends Worlds together, bu
 **Rooms and people**
 - Create a named room and share the invite link. Sign in with Discord, or join as a guest.
 - Guests wait in a lobby until the room owner lets them in. The owner can also remove anyone, who then can't rejoin.
-- Room settings (owner): room name, guest policy (ask / let in / not allowed), lock the room, who may share their screen, auto-play next, and reactions on or off.
+- Room settings (owner): room name, guest policy (ask / let in / not allowed), lock the room, who may share their screen, whether guests can share, auto-play next, and reactions on or off.
 - Optional room password.
 - Roles: the owner can make other Discord users controllers, who can pick what the room watches, control playback, reorder the queue, put a screen share on air, and stop someone's screen share.
 
@@ -50,7 +50,7 @@ I built it so my friends and I could watch League of Legends Worlds together, bu
 - Paste any YouTube, Twitch or Kick link (video, live stream, channel, past broadcast; Kick channels only) to add it to the room's stream list.
 - **Queue:** an "Up next" list that everyone sees. Signed-in people add videos to the end or to the front ("Play next"); controllers reorder, play now, remove and clear. When a video ends, the next one in the queue starts (a controller needs to be watching). Live streams can't be queued, and with an empty queue the library order is used.
 - **Playlists:** paste a YouTube playlist link and it shows up as one expandable item. Add the whole playlist to the queue, or tick just the videos you want.
-- Every stream has its own shared clock, so some people can watch one stream while others watch another, and anyone can switch without losing sync. The owner or a controller can put one stream "on air" for everyone; guests always follow it.
+- Every stream has its own shared clock, so some people can watch one stream while others watch another, and anyone can switch without losing sync. The owner or a controller can put one stream "on air" for everyone; guests follow it unless the owner lets them share, which also lets them pick their own.
 - Playback stays in sync across everyone's devices, with smooth correction instead of constant skipping (on-demand videos; live streams are handled differently, see below).
 - Live YouTube streams aren't continuously synced (everyone's live edge differs and a player can only play what it buffered): play and pause are shared, and each viewer jumps once to their own live edge when they join or when a controller acts. **Go live** from a controller sends everyone to the live edge; for everyone else it jumps their own player to theirs.
 - Several people can screen share at once, each with audio. Everyone picks which share to watch, and the owner or a controller can put one on air. A notice appears when someone starts sharing.
@@ -153,7 +153,7 @@ docs/            Railway notes and screenshots
 - The browser never sends your Discord session to the server. Next API routes sign a short-lived HMAC token (with `AUTH_SECRET`) and call the Fastify server, which verifies it. Joining a room returns a LiveKit token plus a room-scoped ticket for the sync WebSocket.
 - Voice, speaking indicators, screen share and chat run through LiveKit. Playback state, the stream list, roles, guest approvals and moderation run over the server's WebSocket, and every message is validated with zod (`packages/shared/src/protocol.ts`).
 - Each stream stores `position`, `playing` and a server timestamp. Clients estimate the server clock (median of ping samples) and compute the expected position locally. Drift is the median of the last few readings, small drift is fixed by gently changing playback speed, and seeks are rare and debounced. Add `?debug` to a room URL to see the live numbers.
-- Permissions are enforced on the server and in the LiveKit token, not just hidden in the UI: guests can't add streams, share, or create rooms; only the owner can mute, deafen, remove people, let guests in or change room settings; sharing can be limited to controllers.
+- Permissions are enforced on the server and in the LiveKit token, not just hidden in the UI: guests can't create rooms, and can only add streams or share their screen when the owner turns on Guests can share (off by default); only the owner can mute, deafen, remove people, let guests in or change room settings; sharing can be limited to controllers.
 - Twitch embeds must not be covered by anything on the page (Twitch disables playback if they are), so nothing is ever drawn over a Twitch or Kick player: its own controls are used and our status lines sit below it.
 - YouTube titles are fetched server-side from YouTube's public oEmbed endpoint (no key needed).
 - Rooms live in server memory. With `ROOMS_SNAPSHOT_PATH` set, the server also saves them to that file (every 30 seconds and on shutdown) and restores them at boot, so a restart keeps rooms, streams, the queue, roles and settings; people reconnect on their own. Without it, rooms vanish on restart. Running more than one server instance would need shared storage such as Redis.

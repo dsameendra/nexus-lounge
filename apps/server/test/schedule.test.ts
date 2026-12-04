@@ -78,7 +78,7 @@ test("start time: host only, validated, clearable, shared with everyone", async 
 
   host.send({ type: "settings.update", startsAt: soon });
   await member.until(() => member.state!.room.startsAt === soon);
-  assert.deepEqual(member.state!.room.settings, { guests: "ask", sharing: "everyone", locked: false, autoplayNext: true, reactions: true }, "the start time is not a room setting");
+  assert.deepEqual(member.state!.room.settings, { guests: "ask", sharing: "everyone", guestSharing: false, locked: false, autoplayNext: true, reactions: true }, "the start time is not a room setting");
 
   host.send({ type: "settings.update", locked: true });
   await member.until(() => member.state!.room.settings.locked);

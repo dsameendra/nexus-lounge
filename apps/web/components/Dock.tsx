@@ -28,7 +28,7 @@ interface Props {
 }
 
 export function useVoiceControls({ deafened, onDeafenedChange }: Pick<Props, "deafened" | "onDeafenedChange">) {
-  const { self, state, isController } = useRoom();
+  const { self, state, isController, canAdd } = useRoom();
   const restriction = state.restrictions[self.id];
   const serverMuted = Boolean(restriction?.muted || restriction?.deafened);
   const serverDeafened = Boolean(restriction?.deafened);
@@ -81,7 +81,7 @@ export function useVoiceControls({ deafened, onDeafenedChange }: Pick<Props, "de
     }
   }
 
-  const showShare = supported && !self.guest;
+  const showShare = supported && canAdd;
   const shareAllowed = state.room.settings.sharing === "everyone" || isController;
   const status = serverDeafened
     ? { text: "Deafened by the owner", tone: "text-warn" }

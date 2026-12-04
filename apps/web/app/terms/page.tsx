@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Terms of Service · Nexus Lounge" };
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="26 October 2026">
+    <LegalPage title="Terms of Service" updated="4 December 2026">
       <p>
         Nexus Lounge is a free, general-purpose virtual watch-party app: you create or join a room, watch YouTube, Twitch and Kick together, talk by voice, chat and share your screen. By using it you agree to these terms.
       </p>
@@ -13,7 +13,7 @@ export default function TermsPage() {
       <section>
         <h2>Using the app</h2>
         <ul>
-          <li>You can sign in with Discord or join as a guest. Guests can watch, talk and chat; creating a room needs Discord.</li>
+          <li>You can sign in with Discord or join as a guest. Guests can watch, talk and chat, and can add content or share their screen in rooms where the owner allows it; creating a room needs Discord.</li>
           <li>You are responsible for what you say, share and play in a room, including screen shares, voice and chat.</li>
           <li>Don&apos;t use the app to harass others, share illegal content, share content you have no right to share, or disrupt the service or other people&apos;s rooms.</li>
           <li>Torrents, Stremio streams and video links work through your own devices and accounts. Nexus Lounge doesn&apos;t host, search, index or download any of it, and never sees your links. You are responsible for having the right to watch and share what you play, and for following the terms of the services and networks you use.</li>

@@ -59,6 +59,18 @@ export function RoomSettingsSheet({ onClose }: { onClose: () => void }) {
             className="bg-panel-2"
           />
           <p className="mt-1.5 px-1 text-xs text-label-2">{GUEST_HINT[settings.guests]}</p>
+          <div className="mt-3 overflow-hidden rounded-2xl bg-panel-2">
+            <Switch
+              checked={settings.guestSharing}
+              onChange={(guestSharing) => send({ type: "settings.update", guestSharing })}
+              label="Guests can share"
+              description={
+                settings.sharing === "everyone"
+                  ? "Guests can add links and videos, and share their screen."
+                  : "Guests can add links. Screen sharing and video files stay with controllers."
+              }
+            />
+          </div>
         </section>
 
         <section>
@@ -73,7 +85,9 @@ export function RoomSettingsSheet({ onClose }: { onClose: () => void }) {
             className="bg-panel-2"
           />
           <p className="mt-1.5 px-1 text-xs text-label-2">
-            {settings.sharing === "everyone" ? "Anyone signed in with Discord can share. Several people can share at once." : "Only you and controllers can share. Guests can never share."}
+            {settings.sharing === "controllers"
+              ? "Only you and controllers can share."
+              : `${settings.guestSharing ? "Everyone, guests included," : "Anyone signed in with Discord"} can share. Several people can share at once.`}
           </p>
         </section>
 
