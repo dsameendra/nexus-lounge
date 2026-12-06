@@ -6,10 +6,39 @@ const TEXT_CODECS = new Set(["subrip", "srt", "ass", "ssa", "webvtt", "mov_text"
 export const isTextSubtitleCodec = (codec: string | null | undefined) => Boolean(codec && TEXT_CODECS.has(codec.toLowerCase()));
 
 const TIMING = /(\d{1,2}:)?(\d{1,2}):(\d{2})[,.](\d+)\s*-->\s*(\d{1,2}:)?(\d{1,2}):(\d{2})[,.](\d+)/;
+const ALLOWED_SUBTITLE_TAG = /^<\/?[ibu]>$/i;
 
 function stamp(hours: string | undefined, minutes: string, seconds: string, millis: string) {
   const h = String(Number(hours?.replace(":", "") ?? 0)).padStart(2, "0");
   return `${h}:${minutes.padStart(2, "0")}:${seconds}.${millis.slice(0, 3).padEnd(3, "0")}`;
+}
+
+function escapeSubtitleMarkup(text: string) {
+  let result = "";
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]!;
+    if (char === "<") {
+      const close = text.indexOf(">", index + 1);
+      const tag = close === -1 ? "" : text.slice(index, close + 1);
+      if (close !== -1 && /^\/?[a-z]/i.test(text.slice(index + 1, index + 3))) {
+        if (ALLOWED_SUBTITLE_TAG.test(tag)) result += tag;
+        index = close;
+      } else {
+        result += "&lt;";
+      }
+    } else if (char === "&") {
+      const entity = /^(amp|lt|gt|nbsp|lrm|rlm);/i.exec(text.slice(index + 1));
+      if (entity) {
+        result += `&${entity[0]}`;
+        index += entity[0].length;
+      } else {
+        result += "&amp;";
+      }
+    } else {
+      result += char;
+    }
+  }
+  return result.replaceAll("-->", "->").replaceAll("--!>", "->");
 }
 
 // SubRip (or WebVTT) text to WebVTT. Style tags from ASS-in-SRT files are dropped; <i>, <b> and <u> stay.
@@ -22,15 +51,7 @@ export function srtToVtt(input: string) {
     const at = lines.findIndex((line) => TIMING.test(line));
     if (at === -1) continue;
     const m = TIMING.exec(lines[at]!)!;
-    const body = lines
-      .slice(at + 1)
-      .join("\n")
-      .replace(/\{\\[^}]*\}/g, "")
-      .replace(/<(?!\/?[ibu]>)(?=[a-z/])[^>]*>/gi, "")
-      .replace(/<(?!\/?[ibu]>)/gi, "&lt;")
-      .replace(/-->/g, "->")
-      .replace(/&(?!(amp|lt|gt|nbsp|lrm|rlm);)/g, "&amp;")
-      .trim();
+    const body = escapeSubtitleMarkup(lines.slice(at + 1).join("\n").replace(/\{\\[^}]*\}/g, "")).trim();
     if (!body) continue;
     blocks.push(`${stamp(m[1], m[2]!, m[3]!, m[4]!)} --> ${stamp(m[5], m[6]!, m[7]!, m[8]!)}\n${body}`);
   }

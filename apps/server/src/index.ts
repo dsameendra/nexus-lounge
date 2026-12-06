@@ -135,6 +135,9 @@ app.post<{ Params: { id: string } }>("/rooms/:id/livekit-token", async (request,
   const access = roomAccess(request, reply);
   if ("reply" in access) return access.reply;
   const { user, room } = access;
+  if (!allowAttempt(`livekit-token:${user.sub}`, 120) || !allowAttempt(`livekit-token-ip:${clientIp(request)}`, 300)) {
+    return reply.code(429).send({ error: "Too many attempts. Wait a moment." });
+  }
   const entry = requestEntry(room.id, user);
   if (entry === "removed" || entry === "declined" || entry === "locked" || entry === "closed") return reply.code(403).send({ error: entry });
   if (entry === "pending") return reply.code(202).send({ status: "pending" });

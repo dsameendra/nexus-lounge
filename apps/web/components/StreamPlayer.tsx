@@ -128,7 +128,7 @@ export function StreamPlayer({
     immediate: false,
     liveId: null as string | null,
     learn: false,
-    lead: { youtube: 0.5, twitch: 1, kick: 0 } as Record<Provider, number>,
+    lead: new Map<Provider, number>([["youtube", 0.5], ["twitch", 1], ["kick", 0]]),
   });
   const debugRef = useRef(typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug"));
   const [initialVolume] = useState(loadVolume);
@@ -211,7 +211,7 @@ export function StreamPlayer({
 
     if (m.loadedId !== stream.id) {
       const expected = syncable ? expectedPosition(playback, clock.now()) : null;
-      const lead = playback.playing && !stream.source.isLive ? m.lead[stream.source.type] : 0;
+      const lead = playback.playing && !stream.source.isLive ? (m.lead.get(stream.source.type) ?? 0) : 0;
       Object.assign(m, {
         loadedId: stream.id,
         loadedType: stream.source.type,
@@ -254,7 +254,7 @@ export function StreamPlayer({
     if (debugRef.current) {
       const exp = syncable ? expectedPosition(playback, clock.now()) : null;
       patch({
-        debug: `${stream.id} | state=${state} ready=${adapter.ready} | want=${playback.playing} pos=${playback.position?.toFixed(1) ?? "null"} | expected=${exp?.toFixed(1) ?? "-"} actual=${adapter.getTime().toFixed(1)} | rate=${m.rate} rates=[${adapter.rates.join(",")}] lead=${m.lead[stream.source.type].toFixed(2)} drifts=[${m.drifts.map((d) => d.toFixed(2)).join(",")}] | clock=${clock.ready} off=${Math.round(clock.offset)}ms`,
+        debug: `${stream.id} | state=${state} ready=${adapter.ready} | want=${playback.playing} pos=${playback.position?.toFixed(1) ?? "null"} | expected=${exp?.toFixed(1) ?? "-"} actual=${adapter.getTime().toFixed(1)} | rate=${m.rate} rates=[${adapter.rates.join(",")}] lead=${(m.lead.get(stream.source.type) ?? 0).toFixed(2)} drifts=[${m.drifts.map((d) => d.toFixed(2)).join(",")}] | clock=${clock.ready} off=${Math.round(clock.offset)}ms`,
       });
     }
 
@@ -350,7 +350,7 @@ export function StreamPlayer({
     if (m.learn) {
       m.learn = false;
       const type = stream.source.type;
-      m.lead[type] = Math.min(3, Math.max(0, m.lead[type] - drift * 0.7));
+      m.lead.set(type, Math.min(3, Math.max(0, (m.lead.get(type) ?? 0) - drift * 0.7)));
     }
 
     const correction = computeCorrection(drift, { playing: want, currentRate: m.rate, rates: adapter.rates });
@@ -359,7 +359,7 @@ export function StreamPlayer({
       if (m.seekSince === 0) m.seekSince = now;
       const urgent = m.immediate || Math.abs(drift) > 5;
       if (urgent || now - m.seekSince >= 1200) {
-        adapter.seek(target + (want ? m.lead[stream.source.type] : 0));
+        adapter.seek(target + (want ? (m.lead.get(stream.source.type) ?? 0) : 0));
         if (m.rate !== 1) adapter.setRate(1);
         Object.assign(m, { graceUntil: now + 3500, rate: 1, drifts: [], seekSince: 0, immediate: false, learn: want });
       }
