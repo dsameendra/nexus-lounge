@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { parseRoomCode } from "@nexus/shared";
+import { handoffRoomPassword } from "@/lib/room-password";
 
 interface RoomPreview {
   id: string;
@@ -27,11 +28,7 @@ export function JoinRoomForm() {
   }, []);
 
   function enter(target: RoomPreview, secret?: string) {
-    if (secret) {
-      try {
-        sessionStorage.setItem(`room-password:${target.id}`, secret);
-      } catch {}
-    }
+    if (secret) handoffRoomPassword(target.id, secret);
     router.push(`/room/${target.id}`);
   }
 

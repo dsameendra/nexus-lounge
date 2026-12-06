@@ -14,6 +14,7 @@ import { StartsAt } from "./StartsAt";
 import { VoiceAudio } from "./VoiceAudio";
 import { destroyAllEntries } from "@/lib/local-entry";
 import { unlockAudio } from "@/lib/sounds";
+import { takeRoomPassword } from "@/lib/room-password";
 import { PushToTalkProvider } from "./PushToTalk";
 import { VoiceSettingsProvider } from "./VoiceSettings";
 
@@ -31,16 +32,6 @@ type State =
   | { status: "denied"; message: string }
   | { status: "ready"; data: JoinResponse };
 
-const passwordKey = (roomId: string) => `room-password:${roomId}`;
-
-function readStoredPassword(roomId: string) {
-  try {
-    return sessionStorage.getItem(passwordKey(roomId)) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export function RoomClient({ roomId, self }: { roomId: string; self: Self }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "loading" });
@@ -50,6 +41,7 @@ export function RoomClient({ roomId, self }: { roomId: string; self: Self }) {
   const [voiceKey, setVoiceKey] = useState(0);
   const [passwordDraft, setPasswordDraft] = useState("");
   const passwordRef = useRef<string | undefined>(undefined);
+  const initialPassword = useRef<{ roomId: string; value?: string } | null>(null);
 
   useEffect(() => () => destroyAllEntries(), []);
 
@@ -63,9 +55,15 @@ export function RoomClient({ roomId, self }: { roomId: string; self: Self }) {
           body: JSON.stringify(password ? { password } : {}),
           signal,
         });
-        if (response.status === 404) return setState({ status: "error", message: "This room doesn't exist or has ended." });
+        if (response.status === 404) {
+          passwordRef.current = undefined;
+          initialPassword.current = null;
+          return setState({ status: "error", message: "This room doesn't exist or has ended." });
+        }
         if (response.status === 202) return setState({ status: "waiting" });
         if (response.status === 403) {
+          passwordRef.current = undefined;
+          initialPassword.current = null;
           const { error } = (await response.json()) as { error: string };
           if (error === "removed") return setState({ status: "denied", message: "You were removed from this room by the owner." });
           if (error === "declined") return setState({ status: "denied", message: "The room owner didn't let you in." });
@@ -73,15 +71,20 @@ export function RoomClient({ roomId, self }: { roomId: string; self: Self }) {
           if (error === "closed") return setState({ status: "denied", message: "This room doesn't allow guests. Sign in with Discord to join." });
           return setState({ status: "password", wrong: error === "wrong_password" });
         }
-        if (!response.ok) return setState({ status: "error", message: "Could not reach the server." });
-        if (password) {
-          try {
-            sessionStorage.setItem(passwordKey(roomId), password);
-          } catch {}
+        if (!response.ok) {
+          passwordRef.current = undefined;
+          initialPassword.current = null;
+          return setState({ status: "error", message: "Could not reach the server." });
         }
-        setState({ status: "ready", data: joinResponseSchema.parse(await response.json()) });
+        const data = joinResponseSchema.parse(await response.json());
+        passwordRef.current = undefined;
+        initialPassword.current = null;
+        setPasswordDraft("");
+        setState({ status: "ready", data });
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
+        passwordRef.current = undefined;
+        initialPassword.current = null;
         setState({ status: "error", message: "Could not reach the server." });
       }
     },
@@ -89,8 +92,11 @@ export function RoomClient({ roomId, self }: { roomId: string; self: Self }) {
   );
 
   useEffect(() => {
+    if (initialPassword.current?.roomId !== roomId) {
+      initialPassword.current = { roomId, value: takeRoomPassword(roomId) };
+    }
     const controller = new AbortController();
-    void requestToken(readStoredPassword(roomId), controller.signal);
+    void requestToken(initialPassword.current.value, controller.signal);
     return () => controller.abort();
   }, [roomId, requestToken]);
 

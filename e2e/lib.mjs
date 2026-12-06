@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -34,9 +34,12 @@ export async function newPage(browser, viewport = { width: 1280, height: 800 }, 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A speech-like signal for Chrome's fake microphone: two tones with a syllable-rate amplitude envelope.
+let speechWavPath;
+
 export function speechWav() {
-  const path = join(tmpdir(), "nexus-e2e-speech.wav");
-  if (existsSync(path)) return path;
+  if (speechWavPath) return speechWavPath;
+  const directory = mkdtempSync(join(tmpdir(), "nexus-e2e-"));
+  const path = join(directory, "speech.wav");
   const rate = 48000;
   const seconds = 12;
   const samples = rate * seconds;
@@ -60,8 +63,9 @@ export function speechWav() {
   header.writeUInt16LE(16, 34);
   header.write("data", 36);
   header.writeUInt32LE(data.length, 40);
-  writeFileSync(path, Buffer.concat([header, data]));
-  return path;
+  writeFileSync(path, Buffer.concat([header, data]), { flag: "wx", mode: 0o600 });
+  speechWavPath = path;
+  return speechWavPath;
 }
 
 export async function guestJoin(page, base, room, name, query = "") {

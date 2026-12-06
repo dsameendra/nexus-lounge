@@ -40,3 +40,11 @@ test("srtToVtt does not let --> in the text break the cue", () => {
   assert.ok(vtt.includes("\nleft -> right"));
   assert.equal(vtt.split("-->").length, 2);
 });
+
+test("srtToVtt escapes script-like markup and both comment terminators", () => {
+  const vtt = srtToVtt("1\n00:00:01,000 --> 00:00:02,000\n<script>alert(1)</script> <script --!> --!> --> malformed <script");
+  assert.ok(vtt.includes("alert(1)"));
+  assert.ok(vtt.includes("&lt;script"));
+  assert.ok(vtt.includes("-> ->"));
+  assert.doesNotMatch(vtt, /<script|--!>/i);
+});

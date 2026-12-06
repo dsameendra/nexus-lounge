@@ -11,7 +11,7 @@ export function PlaylistCard({ playlist }: { playlist: PlaylistSummary }) {
   const { send, self, isController, playlistItems, openPlaylist, canAdd } = useRoom();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const items = playlistItems[playlist.id];
+  const items = playlistItems.get(playlist.id);
 
   useEffect(() => {
     if (open && !items) openPlaylist(playlist.id);

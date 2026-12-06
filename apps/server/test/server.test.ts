@@ -165,6 +165,27 @@ test("permission matrix", async () => {
   [host, alice, guest].forEach((client) => client.socket.close());
 });
 
+test("LiveKit token requests are rate limited per signed-in user", async () => {
+  const sub = `token-limit-${Date.now()}`;
+  const { id } = await createRoom(sub);
+
+  for (let i = 0; i < 120; i++) {
+    const response = await fetch(`${base}/rooms/${id}/livekit-token`, {
+      method: "POST",
+      headers: bearer(sub),
+      body: "{}",
+    });
+    assert.equal(response.status, 200);
+  }
+
+  const limited = await fetch(`${base}/rooms/${id}/livekit-token`, {
+    method: "POST",
+    headers: bearer(sub),
+    body: "{}",
+  });
+  assert.equal(limited.status, 429);
+});
+
 test("guests add and share only while the owner allows it, and TVs never do", async () => {
   const { id } = await createRoom("host");
   const host = await join(id, "host");

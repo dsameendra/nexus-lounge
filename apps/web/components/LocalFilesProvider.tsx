@@ -74,9 +74,9 @@ export function LocalFilesProvider({ children }: { children: React.ReactNode }) 
   const wanted = useRef<string | null>(null);
   const [version, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((value) => value + 1), []);
-  const [rememberedNames, setRememberedNames] = useState<Record<string, string>>({});
+  const [rememberedNames, setRememberedNames] = useState<ReadonlyMap<string, string>>(() => new Map());
   const tried = useRef(new Set<string>());
-  const [notes, setNotes] = useState<Record<string, { busy: boolean; problem: string | null }>>({});
+  const [notes, setNotes] = useState<ReadonlyMap<string, { busy: boolean; problem: string | null }>>(() => new Map());
   const [sharing, setSharing] = useState<string | null>(null);
   const [feedError, setFeedError] = useState<string | null>(null);
   const canHost = useMemo(() => canHostFeed(), []);
@@ -107,7 +107,11 @@ export function LocalFilesProvider({ children }: { children: React.ReactNode }) 
       created.createdAt = Date.now();
       if (!latest.current.state.streams.some((item) => item.id === streamId)) seen.current.delete(streamId);
       entries.current.set(streamId, created);
-      setRememberedNames(({ [streamId]: _gone, ...rest }) => rest);
+      setRememberedNames((names) => {
+        const next = new Map(names);
+        next.delete(streamId);
+        return next;
+      });
       if (picked) void rememberFile(streamId.slice("local:".length), picked.file, picked.handle);
       bump();
       if (source.kind === "url" && source.subs) {
@@ -180,7 +184,7 @@ export function LocalFilesProvider({ children }: { children: React.ReactNode }) 
   );
 
   const [linkSheet, setLinkSheet] = useState<string | null>(null);
-  const [torrentStatsMap, setTorrentStats] = useState<Record<string, TorrentStats>>({});
+  const [torrentStatsMap, setTorrentStats] = useState<ReadonlyMap<string, TorrentStats>>(() => new Map());
 
   const resume = useCallback(
     async (stream: Stream) => {
@@ -212,7 +216,7 @@ export function LocalFilesProvider({ children }: { children: React.ReactNode }) 
             return;
           } catch {}
         }
-        setRememberedNames((names) => ({ ...names, [stream.id]: saved.name }));
+        setRememberedNames((names) => new Map(names).set(stream.id, saved.name));
       })();
     }
   }, [state.streams, attach]);
@@ -225,7 +229,7 @@ export function LocalFilesProvider({ children }: { children: React.ReactNode }) 
       if (!flag) continue;
       tried.current.add(stream.id);
       void (flag.kind === "torrent" ? playTorrent(stream) : playLink(stream, flag.url)).catch((error) =>
-        setNotes((previous) => ({ ...previous, [stream.id]: { busy: false, problem: friendlyError(error, "Couldn't reopen this stream.") } })),
+        setNotes((previous) => new Map(previous).set(stream.id, { busy: false, problem: friendlyError(error, "Couldn't reopen this stream.") })),
       );
     }
   }, [state.streams, playTorrent, playLink]);
@@ -237,7 +241,7 @@ export function LocalFilesProvider({ children }: { children: React.ReactNode }) 
         const torrent = entry.source.kind === "url" ? entry.source.torrent : undefined;
         if (!torrent) continue;
         void torrentStats(torrent.base, torrent.infoHash, torrent.fileIdx).then((value) => {
-          if (value) setTorrentStats((previous) => ({ ...previous, [streamId]: value }));
+          if (value) setTorrentStats((previous) => new Map(previous).set(streamId, value));
         });
       }
     }, 3000);
@@ -417,19 +421,20 @@ export function LocalFilesProvider({ children }: { children: React.ReactNode }) 
       attach,
       adopt,
       detach,
-      remembered: (streamId) => rememberedNames[streamId] ?? null,
+      remembered: (streamId) => rememberedNames.get(streamId) ?? null,
       resume,
       requestFeed,
       sharing,
       feedError,
       listen,
-      note: (streamId) => notes[streamId] ?? { busy: false, problem: null },
+      note: (streamId) => notes.get(streamId) ?? { busy: false, problem: null },
       adoptSource,
       playTorrent,
       playLink,
-      stats: (streamId) => torrentStatsMap[streamId] ?? null,
+      stats: (streamId) => torrentStatsMap.get(streamId) ?? null,
       openLinkSheet: (streamId) => setLinkSheet(streamId),
-      setNote: (streamId, patch) => setNotes((previous) => ({ ...previous, [streamId]: { busy: false, problem: null, ...previous[streamId], ...patch } })),
+      setNote: (streamId, patch) =>
+        setNotes((previous) => new Map(previous).set(streamId, { busy: false, problem: null, ...previous.get(streamId), ...patch })),
     }),
     [canHost, version, attach, adopt, detach, rememberedNames, resume, requestFeed, sharing, feedError, listen, notes, adoptSource, playTorrent, playLink, torrentStatsMap],
   );

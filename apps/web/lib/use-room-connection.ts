@@ -22,7 +22,7 @@ export interface RoomConnection {
   clock: ClockSync;
   send: (message: ClientMessage) => void;
   lastError: { message: string; at: number } | null;
-  playlistItems: Record<string, PlaylistItem[]>;
+  playlistItems: ReadonlyMap<string, PlaylistItem[]>;
   openPlaylist: (listId: string) => void;
   onReaction: (listener: (reaction: ReactionEvent) => void) => () => void;
   // The server said it is restarting (or closed with 1012); true until a fresh state arrives.
@@ -40,7 +40,7 @@ export function useRoomConnection(roomId: string, ticket: string, wsUrl: string)
   const [state, setState] = useState<RoomState | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [lastError, setLastError] = useState<RoomConnection["lastError"]>(null);
-  const [playlistItems, setPlaylistItems] = useState<Record<string, PlaylistItem[]>>({});
+  const [playlistItems, setPlaylistItems] = useState<ReadonlyMap<string, PlaylistItem[]>>(() => new Map());
   const [restarting, setRestarting] = useState(false);
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const clockRef = useRef<ClockSync>(new ClockSync());
@@ -113,7 +113,9 @@ export function useRoomConnection(roomId: string, ticket: string, wsUrl: string)
           setStatus("open");
           setRestarting(false);
         }
-        if (message.type === "playlist.items") setPlaylistItems((previous) => ({ ...previous, [message.listId]: message.items }));
+        if (message.type === "playlist.items") {
+          setPlaylistItems((previous) => new Map(previous).set(message.listId, message.items));
+        }
         if (message.type === "restarting") setRestarting(true);
         if (message.type === "chat") setChat((previous) => mergeChat(previous, [{ ...message.line, live: true }]));
         if (message.type === "chat.history") setChat((previous) => mergeChat(previous, message.lines));
