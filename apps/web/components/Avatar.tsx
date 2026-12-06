@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { participantMetadataSchema } from "@nexus/shared";
 import { safeAvatarUrl } from "@/lib/avatars";
 
@@ -13,8 +14,7 @@ export function parseImage(metadata: string | undefined) {
 export function Avatar({ name, image, className = "size-9" }: { name: string; image: string | null; className?: string }) {
   const src = safeAvatarUrl(image);
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" className={`${className} shrink-0 rounded-full bg-panel-2 object-cover`} />;
+    return <Image src={src} alt="" width={128} height={128} sizes="80px" className={`${className} shrink-0 rounded-full bg-panel-2 object-cover`} />;
   }
   return (
     <span

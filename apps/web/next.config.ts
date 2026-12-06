@@ -6,6 +6,13 @@ try {
 } catch {}
 
 const config: NextConfig = {
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "cdn.discordapp.com", pathname: "/avatars/**" },
+      { protocol: "https", hostname: "media.discordapp.net", pathname: "/avatars/**" },
+    ],
+    maximumRedirects: 0,
+  },
   transpilePackages: ["@nexus/shared"],
   async redirects() {
     return ["www.nexuslounge.party", "web-production-795645.up.railway.app"].map((host) => ({
