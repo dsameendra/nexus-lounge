@@ -10,20 +10,21 @@ import { Sheet } from "./Sheet";
 export function TvSheet({ onClose }: { onClose: () => void }) {
   const { state } = useRoom();
   const roomId = state.room.id;
+  const encodedRoomId = encodeURIComponent(roomId);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [copied, setCopied] = useState(false);
   const appleAirPlay = useAppleAirPlaySupport();
-  const tvUrl = `${typeof window === "undefined" ? "" : window.location.origin}/room/${roomId}/tv`;
+  const tvUrl = `${typeof window === "undefined" ? "" : window.location.origin}/room/${encodedRoomId}/tv`;
 
   async function connect(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`/api/rooms/${roomId}/tv/approve`, {
+      const response = await fetch(`/api/rooms/${encodedRoomId}/tv/approve`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ code: code.trim().toUpperCase() }),
